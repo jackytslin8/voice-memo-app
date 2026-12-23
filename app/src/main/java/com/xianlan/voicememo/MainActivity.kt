@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -97,8 +99,55 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         }
         historyBtn.setOnClickListener { showHistory() }
 
+        // 啟動背景服務（監聽雙擊電源鈕）
+        try {
+            startForegroundService(Intent(this, ScreenOnService::class.java))
+        } catch (e: Exception) { e.printStackTrace() }
+
         // 進 App 自動待命（聽喚醒詞）
-        startArmed()
+        // 從鎖屏雙擊電源鈕進來 → 自動開始錄音
+        if (intent?.getBooleanExtra("auto_start", false) == true) {
+            startArmed()
+            wakeUp()
+        } else {
+            startArmed()
+        }
+    }
+
+    /** 偵測目前收音裝置（藍牙/手機） */
+    private fun currentMicName(): String {
+        return try {
+            val am = getSystemService(AUDIO_SERVICE) as AudioManager
+            val devices = am.getDevices(AudioManager.GET_DEVICES_INPUTS)
+            when {
+                devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                              it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP } -> "藍牙耳機"
+                devices.any { it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                              it.type == AudioDeviceInfo.TYPE_USB_HEADSET } -> "有線耳機"
+                else -> "手機麥克風"
+            }
+        } catch (e: Exception) { "未知" }
+    }
+
+    /** 藍牙 SCO 錄音：讓 Google 辨識器改用藍牙麥克風 */
+    private fun startBluetoothSco() {
+        try {
+            val am = getSystemService(AUDIO_SERVICE) as AudioManager
+            if (!am.isBluetoothScoOn) {
+                am.startBluetoothSco()
+                am.isBluetoothScoOn = true
+            }
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    private fun stopBluetoothSco() {
+        try {
+            val am = getSystemService(AUDIO_SERVICE) as AudioManager
+            if (am.isBluetoothScoOn) {
+                am.stopBluetoothSco()
+                am.isBluetoothScoOn = false
+            }
+        } catch (e: Exception) { e.printStackTrace() }
     }
 
     /** 待命模式：只聽喚醒詞「嘿！助理」 */
@@ -107,7 +156,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         isArmed = true
         isListening = false
         startBtn.text = "⏹ 停止"
-        statusText.text = "🎧 待命中…說「嘿！助理」開始"
+        startBluetoothSco()  // 若有連藍牙耳機，改走藍牙麥克風
+        statusText.text = "🎧 待命中（${currentMicName()}）…說「嘿！助理」開始"
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -124,6 +174,14 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
             speechRecognizer.cancel()  // 清掉上一輪殘留狀態，避免 startListening 靜默失敗
         } catch (e: Exception) {}
         speechRecognizer.startListening(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 已開著 App 時又從鎖屏雙擊進來 → 直接開錄
+        if (intent.getBooleanExtra("auto_start", false) && !isListening) {
+            wakeUp()
+        }
     }
 
     override fun onResume() {
@@ -166,6 +224,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         isArmed = false
         handler.removeCallbacks(silenceCheck)
         speechRecognizer.stopListening()
+        stopBluetoothSco()  // 關閉 SCO（藍牙 A2DP 音樂才能恢復）
         startBtn.text = "🎙️ 開始記錄"
         if (!silent) statusText.text = "已停止"
         val text = toTraditional(fullText.toString().trim())
