@@ -105,34 +105,13 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         } catch (e: Exception) { e.printStackTrace() }
 
         // 進 App 自動待命（聽喚醒詞）
-        // 從鎖屏雙擊電源鈕／耳機按鍵／音量上鍵進來 → 自動開始錄音
+        // 從鎖屏雙擊電源鈕／耳機按鍵進來 → 自動開始錄音
         if (intent?.getBooleanExtra("auto_start", false) == true) {
             startArmed()
             wakeUp()
         } else {
             startArmed()
         }
-
-        // 若無障礙服務（音量上鍵觸發）還没開 → 提示一次
-        if (!isAccessibilityEnabled()) {
-            AlertDialog.Builder(this)
-                .setTitle("🔊 音量上鍵啟動錄音")
-                .setMessage("要到「設定 → 無障礙 → 已下載的服務 → 語音記事本」開啟，按音量上鍵才會啟動錄音。\n\n（攔下後音量上鍵不再調大音量，調音量請用音量下鍵或通知欄）")
-                .setPositiveButton("去設定") { _, _ ->
-                    try {
-                        startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    } catch (e: Exception) { e.printStackTrace() }
-                }
-                .setNegativeButton("以後再說", null)
-                .show()
-        }
-    }
-
-    private fun isAccessibilityEnabled(): Boolean {
-        val enabled = android.provider.Settings.Secure.getString(
-            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-        return enabled?.contains("$packageName/.VolumeKeyService") == true ||
-               enabled?.contains("$packageName.VolumeKeyService") == true
     }
 
     /** 偵測目前收音裝置（藍牙/手機） */
