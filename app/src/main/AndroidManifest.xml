@@ -29,6 +29,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="voice_memo_screen_monitor" />
         </service>
+        <service
+            android:name=".VoiceWakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="voice_wake_word_listening" />
+        </service>
     </application>
 
 </manifest>

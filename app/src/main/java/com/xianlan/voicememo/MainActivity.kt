@@ -97,13 +97,16 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         }
         historyBtn.setOnClickListener { showHistory() }
 
-        // 啟動背景服務（監聽鎖屏雙擊電源鈕）
+        // 啟動背景服務（監聽鎖屏雙擊電源鈕 + 背景喚醒詞）
         try {
             startForegroundService(Intent(this, ScreenOnService::class.java))
         } catch (e: Exception) { e.printStackTrace() }
+        try {
+            startForegroundService(Intent(this, VoiceWakeService::class.java))
+        } catch (e: Exception) { e.printStackTrace() }
 
         // 進 App 自動待命（聽喚醒詞）
-        // 從鎖屏雙擊電源鈕進來 → 直接開始錄音
+        // 從鎖屏雙擊電源鈕／背景喚醒進來 → 直接開始錄音
         if (intent?.getBooleanExtra("auto_start", false) == true) {
             startArmed()
             wakeUp()
@@ -192,6 +195,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
             LocalStore.save(this, text)
             resultText.text = "✅ 已存檔（可開「歷史」查看）：\n\n$text"
             Toast.makeText(this, "✅ 已存檔", Toast.LENGTH_SHORT).show()
+            // 通知背景服務：存檔完成，恢復背景待命
+            sendBroadcast(Intent("com.xianlan.voicememo.SAVED"))
         } else if (!silent) {
             statusText.text = "（没有錄到內容）"
         }
