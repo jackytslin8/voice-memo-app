@@ -34,8 +34,16 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         private const val END_PHRASE = "好了 存起來"
         private const val SILENCE_TIMEOUT_MS = 30000L
         // 喚醒詞/結束詞的寬鬆比對（語音辨識標點/空格會浮動）
-        private val WAKE_VARIANTS = listOf("嘿助理", "嘿 助理", "嘿!助理", "嘿!助理", "嘿!助理", "嘿 助理", "欸助理", "嘿助理")
-        private val END_VARIANTS = listOf("好了存起來", "好了 存起來", "好了,存起來", "好了,存起來", "好了幫我記錄", "請幫我記錄", "好了 幫我記錄")
+        private val WAKE_VARIANTS = listOf(
+            "嘿助理", "嘿 助理", "嘿!助理", "嘿!助理", "嘿,助理", "嘿。助理",
+            "欸助理", "欸 助理", "嘿里", "嘿!里", "助理",
+            "嘿小助", "小助理", "嘿精靈", "嘿!精靈"
+        )
+        private val END_VARIANTS = listOf(
+            "好了存起來", "好了 存起來", "好了,存起來", "好了。存起來",
+            "好了幫我記錄", "請幫我記錄", "好了 幫我記錄",
+            "存起來", "幫我記錄", "好了記錄", "記錄"
+        )
     }
 
     private lateinit var speechRecognizer: SpeechRecognizer
@@ -96,7 +104,6 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
     /** 待命模式：只聽喚醒詞「嘿！助理」 */
     private fun startArmed() {
         fullText = StringBuilder()
-        resultText.text = ""
         isArmed = true
         isListening = false
         startBtn.text = "⏹ 停止"
@@ -108,6 +115,10 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            // 待命時延長聆聽窗（預設幾秒沒聲音就斷，重啟空檔會漏接喚醒詞）
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
         }
         try {
             speechRecognizer.cancel()  // 清掉上一輪殘留狀態，避免 startListening 靜默失敗
@@ -143,6 +154,9 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 15000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
         }
         speechRecognizer.startListening(intent)
     }
@@ -242,20 +256,21 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
     }
     override fun onResults(results: Bundle?) {
         val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-        val heard = list?.firstOrNull() ?: ""
+        // 檢查所有候選（MAX_RESULTS=3），不只第一個——藍牙辨識常把喚醒詞排第 2、3 名
+        val candidates = list ?: emptyList()
         if (isArmed) {
-            // 待命：檢查喚醒詞
-            if (matchesAny(heard, WAKE_VARIANTS)) {
+            // 待命：任一候選命中喚醒詞
+            if (candidates.any { matchesAny(it, WAKE_VARIANTS) }) {
                 wakeUp()
             } else {
                 startArmed()  // 没匹配，繼續待命
             }
         } else if (isListening) {
-            // 記錄中：檢查結束詞
-            if (matchesAny(heard, END_VARIANTS)) {
-                // 結束詞之前的內容要保留（去掉結束詞本身）
+            // 記錄中：任一候選命中結束詞
+            if (candidates.any { matchesAny(it, END_VARIANTS) }) {
                 stopAndSave()
             } else {
+                val heard = candidates.firstOrNull() ?: ""
                 if (heard.isNotEmpty()) {
                     fullText.append(heard).append(" ")
                     resultText.text = toTraditional(fullText.toString())
@@ -270,6 +285,12 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         val partial = list?.firstOrNull() ?: return
         if (isListening) {
             resultText.text = toTraditional(fullText.toString() + partial)
+        } else if (isArmed) {
+            // 待命中也檢查「部分結果」——喚醒詞講到一半就會先出現 partial，
+            // 等 final results 才查會慢一拍甚至漏掉（尤其藍牙耳機延遲更大）
+            if (matchesAny(partial, WAKE_VARIANTS)) {
+                wakeUp()
+            }
         }
     }
     override fun onEvent(eventType: Int, params: Bundle?) {}
