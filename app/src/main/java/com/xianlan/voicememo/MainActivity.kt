@@ -171,9 +171,8 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         val text = toTraditional(fullText.toString().trim())
         if (text.isNotEmpty()) {
             LocalStore.save(this, text)
-            GmailSender.sendToSelf(this, text)
             resultText.text = "✅ 已存檔（可開「歷史」查看）：\n\n$text"
-            Toast.makeText(this, "✅ 已存檔（Gmail 已備援待送）", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "✅ 已存檔", Toast.LENGTH_SHORT).show()
         } else if (!silent) {
             statusText.text = "（没有錄到內容）"
         }
@@ -405,37 +404,3 @@ object LocalStore {
     }
 }
 
-object GmailSender {
-    fun sendToSelf(ctx: android.content.Context, text: String) {
-        val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.TAIWAN).format(Date())
-        Thread {
-            try {
-                // 用 mailto: + 指定 Gmail package → 直接開 Gmail，不跳分享選單
-                val uri = android.net.Uri.parse(
-                    "mailto:jackytslin0@gmail.com?subject=" +
-                    android.net.Uri.encode("📝 語音記事 $ts") +
-                    "&body=" + android.net.Uri.encode(text)
-                )
-                val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
-                    setPackage("com.google.android.gm")  // 直開 Gmail
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                ctx.startActivity(intent)
-            } catch (e: Exception) {
-                // Gmail 沒裝或找不到 → fallback 分享選單
-                try {
-                    val fallback = Intent(Intent.ACTION_SEND).apply {
-                        type = "message/rfc822"
-                        putExtra(Intent.EXTRA_EMAIL, arrayOf("jackytslin0@gmail.com"))
-                        putExtra(Intent.EXTRA_SUBJECT, "📝 語音記事 $ts")
-                        putExtra(Intent.EXTRA_TEXT, text)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    ctx.startActivity(Intent.createChooser(fallback, "寄出記事"))
-                } catch (e2: Exception) {
-                    e2.printStackTrace()
-                }
-            }
-        }.start()
-    }
-}
