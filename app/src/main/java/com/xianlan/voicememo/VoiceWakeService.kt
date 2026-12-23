@@ -74,15 +74,22 @@ class VoiceWakeService : Service(), RecognitionListener {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        startForeground(2, buildNotification())
+        try {
+            startForeground(2, buildNotification())
+        } catch (e: Exception) {
+            // Android 14 對 microphone FGS 有嚴格時機限制，失敗也不讓 app 連坐閃退
+            e.printStackTrace()
+        }
 
         val filter = IntentFilter("com.xianlan.voicememo.SAVED")
         // Android 14 (targetSdk 34)：自訂 action 的動態 receiver 必須指定 export flag
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(saveReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(saveReceiver, filter)
-        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(saveReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(saveReceiver, filter)
+            }
+        } catch (e: Exception) { e.printStackTrace() }
 
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)

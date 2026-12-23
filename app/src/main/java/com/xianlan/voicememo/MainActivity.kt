@@ -119,12 +119,13 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
     }
 
     private fun startBackgroundServices() {
+        // 兩個服務各自 try-catch：任何一個炸掉都不連坐整個 app
         try {
             startForegroundService(Intent(this, ScreenOnService::class.java))
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Throwable) { e.printStackTrace() }
         try {
             startForegroundService(Intent(this, VoiceWakeService::class.java))
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Throwable) { e.printStackTrace() }
     }
 
     override fun onNewIntent(intent: Intent) {

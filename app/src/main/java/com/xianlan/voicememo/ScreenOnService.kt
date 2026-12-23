@@ -51,12 +51,19 @@ class ScreenOnService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+            registerReceiver(screenReceiver, filter)
+        } catch (e: Exception) { e.printStackTrace() }
+        try {
+            startForeground(1, buildNotification())
+        } catch (e: Exception) {
+            // FGS 啟動失敗也不讓 app 連坐閃退
+            e.printStackTrace()
         }
-        registerReceiver(screenReceiver, filter)
-        startForeground(1, buildNotification())
     }
 
     private fun buildNotification(): Notification {

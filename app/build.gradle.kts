@@ -11,8 +11,8 @@ android {
         applicationId = "com.xianlan.voicememo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.9"
+        versionCode = 15
+        versionName = "1.9.3"
     }
 
     buildTypes {
