@@ -97,8 +97,27 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         }
         historyBtn.setOnClickListener { showHistory() }
 
+        // 啟動背景服務（監聽鎖屏雙擊電源鈕）
+        try {
+            startForegroundService(Intent(this, ScreenOnService::class.java))
+        } catch (e: Exception) { e.printStackTrace() }
+
         // 進 App 自動待命（聽喚醒詞）
-        startArmed()
+        // 從鎖屏雙擊電源鈕進來 → 直接開始錄音
+        if (intent?.getBooleanExtra("auto_start", false) == true) {
+            startArmed()
+            wakeUp()
+        } else {
+            startArmed()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 已開著 App 時又從鎖屏雙擊進來 → 直接開錄
+        if (intent.getBooleanExtra("auto_start", false) && !isListening) {
+            wakeUp()
+        }
     }
 
     /** 待命模式：只聽喚醒詞「嘿！助理」 */
