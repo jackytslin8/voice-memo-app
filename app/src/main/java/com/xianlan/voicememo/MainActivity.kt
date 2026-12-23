@@ -156,8 +156,9 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         isArmed = true
         isListening = false
         startBtn.text = "⏹ 停止"
-        startBluetoothSco()  // 若有連藍牙耳機，改走藍牙麥克風
-        statusText.text = "🎧 待命中（${currentMicName()}）…說「嘿！助理」開始"
+        // 注意：待命時「不開」SCO——SCO 會搶走藍牙音樂且音量變小
+        // 待命用手機麥克風即可；正式錄音（wakeUp）才切藍牙
+        statusText.text = "🎧 待命中…說「嘿！助理」開始"
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -202,7 +203,10 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         startBtn.text = "⏹ 停止並存檔"
         statusText.text = "🎙️ 錄音中…講完說「好了，存起來」"
         handler.postDelayed(silenceCheck, SILENCE_TIMEOUT_MS)
-        restartListening()
+        // 正式錄音才開 SCO（切藍牙麥克風）；存檔時關掉還音樂
+        startBluetoothSco()
+        // SCO 需要一點時間真正切換，稍等再開始聽
+        handler.postDelayed({ if (isListening) restartListening() }, 500)
     }
 
     private fun restartListening() {
