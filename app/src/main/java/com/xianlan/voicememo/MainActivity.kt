@@ -215,7 +215,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
             resultText.text = "✅ 已存檔（可開「歷史」查看）：\n\n$text"
             Toast.makeText(this, "✅ 已存檔", Toast.LENGTH_SHORT).show()
             // 通知背景服務：存檔完成，恢復背景待命
-            sendBroadcast(Intent("com.xianlan.voicememo.SAVED"))
+            sendBroadcast(Intent("com.xianlan.voicememo.SAVED").setPackage(packageName))
         } else if (!silent) {
             statusText.text = "（没有錄到內容）"
         }

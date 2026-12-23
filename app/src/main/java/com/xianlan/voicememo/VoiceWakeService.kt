@@ -77,7 +77,12 @@ class VoiceWakeService : Service(), RecognitionListener {
         startForeground(2, buildNotification())
 
         val filter = IntentFilter("com.xianlan.voicememo.SAVED")
-        registerReceiver(saveReceiver, filter)
+        // Android 14 (targetSdk 34)：自訂 action 的動態 receiver 必須指定 export flag
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(saveReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(saveReceiver, filter)
+        }
 
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
