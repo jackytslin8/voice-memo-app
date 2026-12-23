@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">語音記事本</string>
+    <string name="accessibility_desc">開啟後，按「音量上」鍵即可啟動語音錄音（攔下音量鍵，不再調大音量）。</string>
 </resources>
