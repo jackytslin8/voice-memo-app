@@ -97,15 +97,7 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         }
         historyBtn.setOnClickListener { showHistory() }
 
-        // 啟動背景服務（監聽鎖屏雙擊電源鈕 + 背景喚醒詞）
-        try {
-            startForegroundService(Intent(this, ScreenOnService::class.java))
-        } catch (e: Exception) { e.printStackTrace() }
-        try {
-            startForegroundService(Intent(this, VoiceWakeService::class.java))
-        } catch (e: Exception) { e.printStackTrace() }
-
-        // 進 App 自動待命（聽喚醒詞）
+        // 先開待命（麥克風權限已確認後再啟動背景服務）
         // 從鎖屏雙擊電源鈕／背景喚醒進來 → 直接開始錄音
         if (intent?.getBooleanExtra("auto_start", false) == true) {
             startArmed()
@@ -113,6 +105,26 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
         } else {
             startArmed()
         }
+
+        // 背景服務：等麥克風權限核准後再啟動（放 onResume 判斷）
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startBackgroundServices()
+        }
+    }
+
+    private fun startBackgroundServices() {
+        try {
+            startForegroundService(Intent(this, ScreenOnService::class.java))
+        } catch (e: Exception) { e.printStackTrace() }
+        try {
+            startForegroundService(Intent(this, VoiceWakeService::class.java))
+        } catch (e: Exception) { e.printStackTrace() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -150,7 +162,14 @@ class MainActivity : AppCompatActivity(), RecognitionListener {
 
     override fun onResume() {
         super.onResume()
-        // 從 Gmail（或其他 App）回到本頁時，辨識器可能已被系統停掉 → 重新待命
+        // 已授權麥克風但背景服務還没啟動 → 啟動（避免權限未給就 startForegroundService）
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED) {
+            if (!ScreenOnService.isRunning || !VoiceWakeService.isRunning) {
+                startBackgroundServices()
+            }
+        }
+        // 從其他 App 回到本頁時，辨識器可能已被系統停掉 → 重新待命
         if (isArmed && !isListening) {
             startArmed()
         }
