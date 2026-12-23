@@ -20,28 +20,31 @@ class ScreenOnService : Service() {
 
     companion object {
         const val CHANNEL_ID = "voicememo_service"
-        private const val DOUBLE_PRESS_MS = 1200L
+        private const val DOUBLE_PRESS_MS = 600L
         var isRunning = false
     }
 
-    private var screenOffAt = 0L
+    private var lastScreenEventAt = 0L
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    screenOffAt = System.currentTimeMillis()
-                }
-                Intent.ACTION_SCREEN_ON -> {
+                Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON -> {
                     val now = System.currentTimeMillis()
-                    if (screenOffAt > 0 && now - screenOffAt < DOUBLE_PRESS_MS) {
+                    // 任何兩個螢幕事件（開/關）距離 <600ms = 快速雙擊電源鈕
+                    // （從熄屏按兩下：ON→OFF；從亮屏按兩下：OFF→ON，都會觸發）
+                    if (lastScreenEventAt > 0 && now - lastScreenEventAt < DOUBLE_PRESS_MS) {
                         val i = Intent(ctx, MainActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
                                      Intent.FLAG_ACTIVITY_SINGLE_TOP)
                             putExtra("auto_start", true)
                         }
-                        ctx.startActivity(i)
-                        screenOffAt = 0
+                        try {
+                            ctx.startActivity(i)
+                        } catch (e: Exception) { e.printStackTrace() }
+                        lastScreenEventAt = 0
+                    } else {
+                        lastScreenEventAt = now
                     }
                 }
             }
